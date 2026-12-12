@@ -42,7 +42,7 @@ test('cada contexto conserva dimensiones propias, contain y marca sin filtros ar
   for (const [path, selector, width] of [
     ['src/components/layout/Header/Header.css', '.site-header__brand img', '100%'],
     ['src/components/layout/Footer/Footer.css', '.footer__logo img', '100%'],
-    ['src/modules/crm/auth/LoginPage.css', '.crm-login__logo', '150px'],
+    ['src/modules/crm/auth/LoginPage.css', '.crm-login__logo', '250px'],
     ['src/modules/crm/layout/CrmLayout.css', '.crm-layout__brand img', '76px'],
   ]) {
     const css = await read(path);
