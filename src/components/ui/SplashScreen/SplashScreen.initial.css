@@ -20,8 +20,7 @@
 .splash__logo-wrap {
   position: relative;
   z-index: 3;
-  /* The original transparent asset is only 150px square. Keep enlargement
-     modest and use this same geometry before and after hydration. */
+  /* Keep the first-paint and hydrated splash geometry consistent. */
   width: min(200px, 48vw);
   opacity: 1;
   transform-origin: center;

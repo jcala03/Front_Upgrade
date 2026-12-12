@@ -45,12 +45,12 @@ test('el CSS inicial muestra el logo y oculta los efectos todavía sin inicializ
   }
 });
 
-test('primer paint y animación usan el mismo PNG original con dimensiones intrínsecas correctas', async () => {
+test('primer paint y animación comparten el PNG de alta resolución y declaran su tamaño de render', async () => {
   const png = await readFile(new URL('../src/assets/logos/upgrade79-logo.png', import.meta.url));
   const width = png.readUInt32BE(16);
   const height = png.readUInt32BE(20);
-  assert.equal(width, 150);
-  assert.equal(height, 150);
+  assert.equal(width, 1080);
+  assert.equal(height, 1080);
   const initial = renderToString(createElement(SplashFirstPaint));
   const animated = renderToString(createElement(SplashScreen, { onComplete() {} }));
   const image = (html) => html.match(/<img\b[^>]*class="splash__logo"[^>]*>/)?.[0];
@@ -58,7 +58,7 @@ test('primer paint y animación usan el mismo PNG original con dimensiones intr�
     const tag = image(html);
     assert.ok(tag);
     assert.ok(tag.includes(`src="${splashLogo}"`));
-    assert.match(tag, new RegExp(`width="${width}" height="${height}"`));
+    assert.match(tag, /width="150" height="150"/);
     assert.doesNotMatch(tag, /logo-hq/);
   }
   assert.match(splashLogo, /\/upgrade79-logo\.png$/);
