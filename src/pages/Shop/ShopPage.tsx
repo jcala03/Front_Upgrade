@@ -4,6 +4,7 @@ import { getProducts, type ProductSortOption } from "../../api/products";
 import { yearWithinOemCoverage } from "../../utils/oemYearCoverage";
 import { getProductBrands } from "../../api/productBrands";
 import { getProductCategories } from "../../api/productCategories";
+import { isMercedesCatalog } from "../../modules/admin/products/mercedesCatalogSkus";
 import {
   getVehicleBrands,
   getVehicleModels,
@@ -659,7 +660,7 @@ export const ShopPage = ({
                             available > 0 ? "" : "is-unavailable"
                           }`}
                         >
-                          {available > 0
+                          {isMercedesCatalog(product.sku) ? "Disponibilidad por confirmar" : available > 0
                             ? `${available} disponibles en nuestra red`
                             : "Agotado"}
                         </div>

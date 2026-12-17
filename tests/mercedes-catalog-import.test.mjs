@@ -1,0 +1,16 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'vite';
+const vite=await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
+after(()=>vite.close());
+const {parseMercedesManifest,assertExistingMercedes}=await vite.ssrLoadModule('/src/modules/admin/products/MercedesCatalogImport.tsx');
+const {mercedesCatalogSkus,isMercedesCatalog}=await vite.ssrLoadModule('/src/modules/admin/products/mercedesCatalogSkus.ts');
+const filters=await vite.ssrLoadModule('/src/pages/Shop/shopFilters.ts');
+const {addCartItem}=await vite.ssrLoadModule('/src/domain/cartLines.ts');
+function fixture(){let n=0;return {lot:'MB79-2026-12-17',products:[...mercedesCatalogSkus].map((sku,i)=>({sku,name:'Referencia Mercedes',description:'Catálogo para consulta',camera:false,variants:Array.from({length:i===0?4:3},()=>({sku:`MB79-99-${String(++n).padStart(2,'0')}-1`,name:'Configuración de ejemplo',price:1800000,attributes:{sistema:'Linux'},model_id:null,year_from:2015,year_to:2018,notes:'Compatibilidad por confirmar',source:'CLASE B fila 5'}))}))};}
+test('valida el lote completo y conserva Linux sin memoria inventada',()=>{const parsed=parseMercedesManifest(JSON.stringify(fixture()));assert.equal(parsed.products.length,30);assert.equal(parsed.products.flatMap(p=>p.variants).length,91);assert.equal(parsed.products[0].variants[0].attributes.ram_gb,undefined);});
+test('rechaza lotes ajenos, duplicados, precios inválidos y años invertidos antes de escribir',()=>{for(const mutate of [m=>m.lot='ajeno',m=>m.products[0].sku='ANTIGUO',m=>m.products[0].variants[1].sku=m.products[0].variants[0].sku,m=>m.products[0].variants[0].price=-1,m=>m.products[0].variants[0].year_to=2010]){const m=fixture();mutate(m);assert.throws(()=>parseMercedesManifest(JSON.stringify(m)));}});
+test('un reintento conserva IDs y rechaza variantes ajenas que podrían eliminarse',()=>{const entry=fixture().products[0];assert.doesNotThrow(()=>assertExistingMercedes(entry,{sku:entry.sku,variants:[{sku:entry.variants[0].sku,id:23}]}));assert.throws(()=>assertExistingMercedes(entry,{sku:entry.sku,variants:[{sku:'EXISTENTE-AJENO',id:24}]}));assert.throws(()=>assertExistingMercedes(entry,{sku:'OTRO',variants:[]}));});
+test('el modo consulta solo afecta los SKU concretos del lote',()=>{assert.equal(isMercedesCatalog('MB79-C-1114-ANDROID'),true);assert.equal(isMercedesCatalog('MB79-ANTIGUO'),false);assert.equal(isMercedesCatalog('DEMO-VIDEO-2026-SCR-W205'),false);assert.equal(isMercedesCatalog(null),false);});
+test('el carrito rechaza el lote de consulta incluso si un cliente conserva stock antiguo',()=>{assert.deepEqual(addCartItem([],{id:41,sku:'MB79-C-1114-ANDROID',stock:100,has_variants:false},1,null),[]);assert.equal(addCartItem([],{id:42,sku:'OTRO-PRODUCTO',stock:2,has_variants:false},1,null).length,1);});
+test('la tienda muestra el catálogo sin stock; el filtro solo disponibles sigue funcionando',()=>{assert.equal(filters.parseShopFilters('').in_stock,false);assert.equal(filters.shopApiFilters(filters.parseShopFilters('')).in_stock,false);const selected=filters.parseShopFilters('?in_stock=1');assert.equal(selected.in_stock,true);assert.equal(filters.parseShopFilters('?'+filters.serializeShopFilters(selected)).in_stock,true);});

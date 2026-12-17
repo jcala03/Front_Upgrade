@@ -30,7 +30,7 @@ export const defaultShopFilters = (): ShopFilters => ({
   year: "",
   min_price: "",
   max_price: "",
-  in_stock: true,
+  in_stock: false,
   featured: false,
   sort: "featured",
   specs: {},
@@ -74,7 +74,7 @@ export function parseShopFilters(query: string): ShopFilters {
     const value = params.get(key) ?? "";
     if (/^\d+(?:\.\d+)?$/.test(value)) filters[key] = value;
   }
-  filters.in_stock = params.get("in_stock") !== "0";
+  filters.in_stock = params.get("in_stock") === "1";
   filters.featured = params.get("featured") === "1";
   const sort = params.get("sort") as ProductSortOption;
   if (sorts.includes(sort)) filters.sort = sort;
@@ -100,7 +100,7 @@ export function activeShopFilterCount(filters: ShopFilters): number {
     ...textFields.map((key) => filters[key].trim()),
     ...Object.values(filters.specs).map((value) => value.trim()),
     filters.featured ? "1" : "",
-    !filters.in_stock ? "all-stock" : "",
+    filters.in_stock ? "in-stock" : "",
   ].filter(Boolean).length;
 }
 
@@ -108,7 +108,7 @@ export function serializeShopFilters(filters: ShopFilters): string {
   const params = new URLSearchParams();
   for (const key of textFields)
     if (filters[key].trim()) params.set(key, filters[key].trim());
-  if (!filters.in_stock) params.set("in_stock", "0");
+  if (filters.in_stock) params.set("in_stock", "1");
   if (filters.featured) params.set("featured", "1");
   if (filters.sort !== "featured") params.set("sort", filters.sort);
   for (const [key, value] of Object.entries(filters.specs))

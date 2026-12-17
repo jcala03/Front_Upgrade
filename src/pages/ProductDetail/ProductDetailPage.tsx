@@ -19,6 +19,7 @@ import { ProductConfigurator, ProductConfigurationSummary } from "./ProductConfi
 import { useProductConfigurator } from "./useProductConfigurator";
 import { productAnalyticsItem, trackCommerce } from "../../privacy/analytics";
 import { useAnalyticsEvent } from "../../privacy/useAnalyticsEvent";
+import { isMercedesCatalog } from "../../modules/admin/products/mercedesCatalogSkus";
 
 type ProductDetailPageProps = { slug: string; initialProduct?: Product; query?: string };
 const formatPrice = (value: number) =>
@@ -149,7 +150,8 @@ export const ProductDetailPage = ({
         ).reduce((sum, item) => sum + item.quantity, 0)
       : 0;
   const remainingStock = Math.max(availableStock - cartQuantity, 0);
-  const configurationBlocked = configuration.required && !configuration.purchaseContext;
+  const consultationOnly = isMercedesCatalog(product?.sku);
+  const configurationBlocked = consultationOnly || configuration.required && !configuration.purchaseContext;
   const visibleTotal = mounted ? totalItems : 0;
   const gallery = presentationProduct ? productGallery(presentationProduct, selectedVariant) : [];
   const imageUrl = getProductImageUrl(
@@ -355,9 +357,9 @@ export const ProductDetailPage = ({
               >
                 <option value="">Selecciona una versión</option>
                 {variants.map((v) => (
-                  <option key={v.id} value={v.id} disabled={v.stock <= 0}>
+                  <option key={v.id} value={v.id} disabled={!consultationOnly && v.stock <= 0}>
                     {v.display_name || v.name} · {formatPrice(v.price)}
-                    {v.stock <= 0 ? " · Agotada" : ""}
+                    {v.stock <= 0 ? consultationOnly ? " · Disponibilidad por confirmar" : " · Agotada" : ""}
                   </option>
                 ))}
               </select>
@@ -381,7 +383,7 @@ export const ProductDetailPage = ({
             <span className="product-detail__sku">SKU {selectedVariant?.sku ?? product.sku}</span>
           ) : null}
           <div className="product-detail__stock" data-available={availableStock > 0 && (!hasVariants || Boolean(selectedVariant))}>
-            {configuration.required ? selectedVariant
+            {consultationOnly ? "Catálogo para consulta · disponibilidad por confirmar" : configuration.required ? selectedVariant
               ? availableStock > 0 ? `${availableStock} disponibles en la red · surtido por confirmar` : "Referencia agotada"
               : "Selecciona una configuración para consultar su disponibilidad"
               : hasVariants && !selectedVariant
@@ -440,7 +442,7 @@ export const ProductDetailPage = ({
               onClick={handleAdd}
             >
               <ShoppingBag size={18} aria-hidden="true" />
-              {configuration.required && selectedVariant && availableStock <= 0 ? "Agotado"
+              {consultationOnly ? "Compra online no habilitada" : configuration.required && selectedVariant && availableStock <= 0 ? "Agotado"
                 : configurationBlocked ? configuration.purchaseEnabled ? "Completa tu configuración" : "Compra online no habilitada" : isAdding
                 ? "Agregando…"
                 : remainingStock <= 0 && availableStock > 0
