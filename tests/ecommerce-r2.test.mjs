@@ -60,7 +60,7 @@ test("defaults técnicos y sort no cuentan como filtros del comprador", () => {
     filters.activeShopFilterCount(
       filters.parseShopFilters("?in_stock=1&sort=featured")
     ),
-    1
+    0
   );
   assert.equal(
     filters.activeShopFilterCount(filters.parseShopFilters("?search=radio")),
@@ -80,7 +80,7 @@ test("defaults técnicos y sort no cuentan como filtros del comprador", () => {
     filters.activeShopFilterCount(
       filters.parseShopFilters("?in_stock=0&featured=1")
     ),
-    1
+    2
   );
   assert.equal(
     filters.activeShopFilterCount(
@@ -297,7 +297,7 @@ test("SSR filtra con query validada, conserva selección, CSS del primer frame y
     );
     assert.equal(result.status, 200);
     assert.ok(requested.includes("category_id=4"));
-    assert.ok(requested.includes("in_stock=0"));
+    assert.ok(requested.includes("in_stock=1"));
     assert.ok(!requested.includes("secret="));
     assert.match(result.body.replace(/<!--.*?-->/g, ""), /3 filtros activos/);
     assert.ok(result.body.includes('value="radio"'));

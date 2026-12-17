@@ -1,5 +1,4 @@
 import type { Product, ProductVariant } from "../types/product";
-import { isMercedesCatalog } from "../modules/admin/products/mercedesCatalogSkus";
 import { configurationAllowsVariant, configurationKey, type ConfigurationContext } from "../types/productConfiguration";
 
 export type CartItem = { product: Product; variant: ProductVariant | null; quantity: number; configuration_context?: ConfigurationContext };
@@ -15,7 +14,6 @@ export const commercialQuantity = (items: CartItem[], productId: number, variant
   commercialItemKey(item.product.id, item.variant?.id) === commercialItemKey(productId, variantId) ? sum + item.quantity : sum, 0);
 
 export function addCartItem(items: CartItem[], product: Product, quantity: number, variant: ProductVariant | null, context?: ConfigurationContext): CartItem[] {
-  if (isMercedesCatalog(product.sku)) return items;
   if (!Number.isInteger(quantity) || quantity <= 0 || (product.has_variants || product.variants?.length) && !variant) return items;
   if (variant && variant.product_id !== product.id) return items;
   if (product.configuration?.required && (!context || !configurationAllowsVariant(product.configuration, variant?.id))) return items;

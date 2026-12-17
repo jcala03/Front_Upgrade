@@ -12,7 +12,6 @@ import { CreateProductForm } from "../inventory/AdminInventoryPage";
 import { CrmDialog } from "../../../components/crm/Dialog";
 import { getProductImageUrl } from "../../../utils/getProductImageUrl";
 import { productSearchText } from "./productSearchText";
-import { MercedesCatalogImport } from "./MercedesCatalogImport";
 
 type StoreFilter =
   | "all"
@@ -427,7 +426,6 @@ export const AdminProductsPage = () => {
 
   return (
     <section className="admin-store-products">
-      <MercedesCatalogImport onImported={loadProducts} />
       <section className="store-products-hero">
         <div>
           <span>Tienda ecommerce</span>
