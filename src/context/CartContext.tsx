@@ -34,11 +34,7 @@ const productHasVariants = (product: Product) =>
   Boolean(product.variants?.length) ||
   Number(product.variants_count ?? 0) > 0;
 
-const readCart = (): CartItem[] => {
-  // HTML público en servidor: nunca leer ni serializar el carrito de una sesión.
-  if (typeof window === "undefined" || typeof localStorage === "undefined") return [];
-  const rawCart = localStorage.getItem(CART_KEY);
-
+const parseCart = (rawCart: string | null): CartItem[] => {
   if (!rawCart) {
     return [];
   }
@@ -60,13 +56,61 @@ const readCart = (): CartItem[] => {
 };
 
 export const CartProvider = ({ children }: { children: ReactNode }) => {
-  const [items, setItems] = useState<CartItem[]>(() => readCart());
+  // The server renders an empty cart. Browser storage is shared by pages and tabs.
+  const [items, setItems] = useState<CartItem[]>(() => {
+    try {
+      return typeof window === "undefined" ? [] : parseCart(window.localStorage.getItem(CART_KEY));
+    } catch {
+      return [];
+    }
+  });
+  const currentCart = useRef(items);
   const analyticsPrevious = useRef(items);
   const analyticsUserAction = useRef(false);
 
   useEffect(() => {
-    localStorage.setItem(CART_KEY, JSON.stringify(items));
-  }, [items]);
+    const syncCart = () => {
+      try {
+        const saved = window.localStorage.getItem(CART_KEY);
+        const next = parseCart(saved);
+        if (JSON.stringify(next) === JSON.stringify(currentCart.current)) return;
+        analyticsUserAction.current = false;
+        currentCart.current = next;
+        setItems(next);
+      } catch { /* Keep the current cart if storage is unavailable. */ }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CART_KEY || event.key === null) syncCart();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") syncCart();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", syncCart);
+    document.addEventListener("visibilitychange", onVisible);
+    syncCart();
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", syncCart);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  const commitCart = (update: (current: CartItem[]) => CartItem[], trackChange = true) => {
+    let current = currentCart.current;
+    try {
+      current = parseCart(window.localStorage.getItem(CART_KEY));
+    } catch { /* Use in-memory state when storage is unavailable. */ }
+    const next = update(current);
+    // Persist before navigation can suspend this page.
+    try {
+      window.localStorage.setItem(CART_KEY, JSON.stringify(next));
+    } catch { /* The cart still works in the current page. */ }
+    analyticsPrevious.current = current;
+    analyticsUserAction.current = trackChange;
+    currentCart.current = next;
+    setItems(next);
+  };
 
   useEffect(() => {
     // An unavailable/blocked analytics transport must not interrupt commerce.
@@ -76,31 +120,24 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   }, [items]);
 
   const addItem = (product: Product, quantity = 1, variant: ProductVariant | null = null, context?: ConfigurationContext) => {
-    analyticsUserAction.current = true;
-    setItems(current => addCartItem(current, product, quantity, variant, context));
+    commitCart(current => addCartItem(current, product, quantity, variant, context));
   };
 
   const removeItem = (productId: number, variantId: number | null = null, context?: ConfigurationContext) => {
-    analyticsUserAction.current = true;
-    setItems((currentItems: CartItem[]) =>
-      currentItems.filter((item: CartItem) => cartItemKey(item.product.id, item.variant?.id, item.configuration_context) !== cartItemKey(productId, variantId, context))
-    );
+    const key = cartItemKey(productId, variantId, context);
+    commitCart(current => current.filter(item =>
+      cartItemKey(item.product.id, item.variant?.id, item.configuration_context) !== key));
   };
 
   const updateQuantity = (productId: number, variantId: number | null, quantity: number, context?: ConfigurationContext) => {
-    analyticsUserAction.current = true;
-    setItems(current => changeCartQuantity(current, productId, variantId, quantity, context));
+    commitCart(current => changeCartQuantity(current, productId, variantId, quantity, context));
   };
 
-  const clearCart = () => {
-    analyticsUserAction.current = true;
-    setItems([]);
-  };
+  const clearCart = () => commitCart(() => []);
 
   const consumeLines = (lines: CartLineQuantity[]) => {
     // Paid-order reconciliation is not a customer removing an item.
-    analyticsUserAction.current = false;
-    setItems(current => consumeCartLines(current, lines));
+    commitCart(current => consumeCartLines(current, lines), false);
   };
 
   const totalItems = useMemo(() => {
