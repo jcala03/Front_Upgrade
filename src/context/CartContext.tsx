@@ -59,7 +59,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   // The server renders an empty cart. Browser storage is shared by pages and tabs.
   const [items, setItems] = useState<CartItem[]>(() => {
     try {
-      return typeof window === "undefined" ? [] : parseCart(window.localStorage.getItem(CART_KEY));
+      return typeof window === "undefined" ? [] : parseCart(localStorage.getItem(CART_KEY));
     } catch {
       return [];
     }
@@ -71,7 +71,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const syncCart = () => {
       try {
-        const saved = window.localStorage.getItem(CART_KEY);
+        const saved = localStorage.getItem(CART_KEY);
         const next = parseCart(saved);
         if (JSON.stringify(next) === JSON.stringify(currentCart.current)) return;
         analyticsUserAction.current = false;
@@ -99,12 +99,12 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const commitCart = (update: (current: CartItem[]) => CartItem[], trackChange = true) => {
     let current = currentCart.current;
     try {
-      current = parseCart(window.localStorage.getItem(CART_KEY));
+      current = parseCart(localStorage.getItem(CART_KEY));
     } catch { /* Use in-memory state when storage is unavailable. */ }
     const next = update(current);
     // Persist before navigation can suspend this page.
     try {
-      window.localStorage.setItem(CART_KEY, JSON.stringify(next));
+      localStorage.setItem(CART_KEY, JSON.stringify(next));
     } catch { /* The cart still works in the current page. */ }
     analyticsPrevious.current = current;
     analyticsUserAction.current = trackChange;
