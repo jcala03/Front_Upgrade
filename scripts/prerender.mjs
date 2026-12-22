@@ -68,7 +68,13 @@ export async function prerender({ dist, renderer, options }) {
     throw new Error('Run the client and SSR builds before prerendering.');
   }
   await mkdir(resolve(dist, 'seo/pages'), { recursive: true });
-  const render = path => renderer.renderRequest(path, template, options);
+  const render = async path => {
+    for (let attempt = 0; ; attempt++) {
+      const response = await renderer.renderRequest(path, template, options);
+      if (response.status !== 503 || attempt === 2) return response;
+      await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
+  };
   const sitemap = await render('/sitemap.xml');
   if (sitemap.status !== 200 || !sitemap.body.startsWith('<?xml')) {
     throw new Error('Public catalog unavailable: refusing to publish incomplete SEO snapshots.');
